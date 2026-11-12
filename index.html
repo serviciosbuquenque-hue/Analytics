@@ -503,6 +503,16 @@
         <p class="hint" id="cfg-result"></p>
       </div>
 
+      <div class="form-card">
+        <div class="modal-section-title">Descargar bases de datos RTDB</div>
+        <p class="hint">Exporta el contenido completo de cada base de datos en formato JSON. Los archivos pueden incluir datos personales; guárdalos de forma segura.</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" data-rtdb-export="principal">Descargar RTDB principal</button>
+          <button type="button" class="btn btn-secondary" data-rtdb-export="secundaria">Descargar RTDB secundaria</button>
+        </div>
+        <p class="hint" id="rtdb-export-result" aria-live="polite"></p>
+      </div>
+
       <div class="modal-section-title"><span class="dot"></span>Uso de Cloudinary</div>
       <div class="stat-grid" id="cld-usage-grid">
         <div class="stat-card accent">
@@ -1331,6 +1341,6 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" crossorigin="anonymous"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

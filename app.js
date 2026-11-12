@@ -734,6 +734,61 @@ document.getElementById('cfg-save').addEventListener('click', async () => {
   }
 });
 
+async function downloadRtdbExport(database, button){
+  const result = document.getElementById('rtdb-export-result');
+  const label = database === 'principal' ? 'principal' : 'secundaria';
+  const originalText = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Descargando…';
+  result.textContent = `Descargando RTDB ${label} completa…`;
+  result.className = 'hint';
+
+  try{
+    const base = state.apiUrl.replace(/\/$/, '');
+    const response = await fetch(`${base}/api/admin/rtdb-export/${database}`, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: authHeaders()
+    });
+
+    if (response.status === 401){
+      setAuthToken(null);
+      lockApp();
+      showAuthGate();
+      throw new Error('La sesión expiró. Inicia sesión para continuar.');
+    }
+
+    if (!response.ok){
+      const errorData = await response.json().catch(() => null);
+      throw new Error((errorData && (errorData.message || errorData.error))
+        || `No se pudo descargar la RTDB ${label} (HTTP ${response.status}).`);
+    }
+
+    const blob = await response.blob();
+    const downloadUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = downloadUrl;
+    anchor.download = `rtdb-${label}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+    result.textContent = `✓ Descarga de la RTDB ${label} completada.`;
+    result.className = 'hint ok';
+  }catch(error){
+    result.textContent = `✕ ${error.message || `Error al descargar la RTDB ${label}.`}`;
+    result.className = 'hint err';
+  }finally{
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+}
+
+document.querySelectorAll('[data-rtdb-export]').forEach(button => {
+  button.addEventListener('click', () => downloadRtdbExport(button.dataset.rtdbExport, button));
+});
+
 document.getElementById('notif-save')?.addEventListener('click', saveNotificationBanner);
 document.getElementById('notif-load')?.addEventListener('click', loadNotificationBanner);
 
