@@ -2369,6 +2369,31 @@ document.querySelectorAll('#pedidos-tabs .seg-tab').forEach(btn => {
 
 /* -------------------------------- Pedidos nuevos -------------------------------- */
 
+function fechaHoyCuba(){
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Havana',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function sumarDiasFechaKey(fechaKey, dias){
+  const [year, month, day] = String(fechaKey).split('-').map(Number);
+  const fecha = new Date(Date.UTC(year, month - 1, day + dias));
+  return `${String(fecha.getUTCFullYear()).padStart(4, '0')}-${String(fecha.getUTCMonth() + 1).padStart(2, '0')}-${String(fecha.getUTCDate()).padStart(2, '0')}`;
+}
+
+function getEntregaClass(fecha){
+  if (!fecha) return 'entrega-sin-fecha';
+  const hoy = fechaHoyCuba();
+  if (fecha === hoy) return 'entrega-hoy';
+  if (fecha < hoy) return 'entrega-atrasado';
+  if (fecha <= sumarDiasFechaKey(hoy, 7)) return 'entrega-proxima';
+  return 'entrega-futura';
+}
+
 function renderPedidosNuevos(){
   const term = pedidosSearchTerm();
   const historial = [...state.pedidosNuevos, ...state.pedidosSeguimiento];
@@ -2379,20 +2404,6 @@ function renderPedidosNuevos(){
   const tbody = document.getElementById('nuevos-tbody');
   tbody.innerHTML = '';
   document.getElementById('nuevos-empty').hidden = list.length !== 0;
-
-  const getEntregaClass = (fecha) => {
-    if (!fecha) return 'entrega-sin-fecha';
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-    const hoyStr = hoy.toISOString().slice(0, 10);
-    if (fecha === hoyStr) return 'entrega-hoy';
-    if (fecha < hoyStr) return 'entrega-atrasado';
-    const fin = new Date(hoy);
-    fin.setDate(hoy.getDate() + 7);
-    const finStr = fin.toISOString().slice(0, 10);
-    if (fecha <= finStr) return 'entrega-proxima';
-    return 'entrega-futura';
-  };
 
   list.forEach(p => {
     const reincidente = esClienteReincidente(p, historial);
@@ -2462,20 +2473,6 @@ function renderPedidosGuardados(){
   const tbody = document.getElementById('guardados-tbody');
   tbody.innerHTML = '';
   document.getElementById('guardados-empty').hidden = list.length !== 0;
-
-  const getEntregaClass = (fecha) => {
-    if (!fecha) return 'entrega-sin-fecha';
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-    const hoyStr = hoy.toISOString().slice(0, 10);
-    if (fecha === hoyStr) return 'entrega-hoy';
-    if (fecha < hoyStr) return 'entrega-atrasado';
-    const fin = new Date(hoy);
-    fin.setDate(hoy.getDate() + 7);
-    const finStr = fin.toISOString().slice(0, 10);
-    if (fecha <= finStr) return 'entrega-proxima';
-    return 'entrega-futura';
-  };
 
   list.forEach(p => {
     const marcador = MARCADOR[estadoPedidoKey(p)];
@@ -2645,20 +2642,6 @@ function renderPedidosSeguimiento(flashId){
   const trIndexById = new Map();
 
   // Helper para clase CSS según estado de fecha de entrega
-  const getEntregaClass = (fecha) => {
-    if (!fecha) return 'entrega-sin-fecha';
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-    const hoyStr = hoy.toISOString().slice(0, 10);
-    if (fecha === hoyStr) return 'entrega-hoy';
-    if (fecha < hoyStr) return 'entrega-atrasado';
-    const fin = new Date(hoy);
-    fin.setDate(hoy.getDate() + 7);
-    const finStr = fin.toISOString().slice(0, 10);
-    if (fecha <= finStr) return 'entrega-proxima';
-    return 'entrega-futura';
-  };
-
   listaOrdenada.forEach(p => {
     const grupo = grupoPorId.get(p.id);
 
@@ -2844,17 +2827,14 @@ function refrescarFiltrosPedidos(){
 }
 
 function esDeEstaSemana(fechaStr){
-  if (!fechaStr) return false;
-  const f = new Date(fechaStr);
-  if (isNaN(f)) return false;
-  const hoy = new Date();
-  const inicioSemana = new Date(hoy);
-  const diaSemana = (hoy.getDay() + 6) % 7; // lunes = 0
-  inicioSemana.setDate(hoy.getDate() - diaSemana);
-  inicioSemana.setHours(0, 0, 0, 0);
-  const finSemana = new Date(inicioSemana);
-  finSemana.setDate(inicioSemana.getDate() + 7);
-  return f >= inicioSemana && f < finSemana;
+  const fechaKey = diaDeFechaString(fechaStr);
+  if (!fechaKey) return false;
+  const hoy = fechaHoyCuba();
+  const fechaHoy = new Date(`${hoy}T12:00:00Z`);
+  const diaSemana = (fechaHoy.getUTCDay() + 6) % 7;
+  const inicioSemana = sumarDiasFechaKey(hoy, -diaSemana);
+  const finSemana = sumarDiasFechaKey(inicioSemana, 7);
+  return fechaKey >= inicioSemana && fechaKey < finSemana;
 }
 
 function pasaFiltroFechaPedido(p){
@@ -2880,18 +2860,12 @@ function pasaFiltroEntrega(p){
   if (segFiltroEntrega === 'todos') return true;
   const fecha = p.fecha_entrega;
   if (!fecha) return segFiltroEntrega === 'sin_fecha';
-  const f = new Date(fecha + 'T00:00:00');
-  if (isNaN(f)) return false;
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const hoyStr = hoy.toISOString().slice(0, 10);
+  const hoyStr = fechaHoyCuba();
   if (segFiltroEntrega === 'hoy') return fecha === hoyStr;
   if (segFiltroEntrega === 'atrasados') return fecha < hoyStr;
   if (segFiltroEntrega === 'semana') return esDeEstaSemana(fecha);
   if (segFiltroEntrega === 'proximos7') {
-    const fin = new Date(hoy);
-    fin.setDate(hoy.getDate() + 7);
-    const finStr = fin.toISOString().slice(0, 10);
+    const finStr = sumarDiasFechaKey(hoyStr, 7);
     return fecha >= hoyStr && fecha <= finStr;
   }
   if (segFiltroEntrega === 'mes') return esDelMesActual(fecha);
@@ -4366,33 +4340,27 @@ function parseFechaPedidoLocal(fechaStr){
 }
 
 function esDelMesActual(fechaStr){
-  const f = parseFechaPedidoLocal(fechaStr);
-  if (!f) return false;
-  const now = new Date();
-  return f.getFullYear() === now.getFullYear() && f.getMonth() === now.getMonth();
+  const fechaKey = diaDeFechaString(fechaStr);
+  return Boolean(fechaKey) && fechaKey.slice(0, 7) === fechaHoyCuba().slice(0, 7);
 }
 
 function fechaAyer(fechaStr){
-  const f = parseFechaPedidoLocal(fechaStr);
-  if (!f) return false;
-  const ayer = new Date();
-  ayer.setDate(ayer.getDate() - 1);
-  return f.getFullYear() === ayer.getFullYear() && f.getMonth() === ayer.getMonth() && f.getDate() === ayer.getDate();
+  const fechaKey = diaDeFechaString(fechaStr);
+  return Boolean(fechaKey) && fechaKey === sumarDiasFechaKey(fechaHoyCuba(), -1);
 }
 
 function fechaHoy(fechaStr){
-  const f = parseFechaPedidoLocal(fechaStr);
-  if (!f) return false;
-  const hoy = new Date();
-  return f.getFullYear() === hoy.getFullYear() && f.getMonth() === hoy.getMonth() && f.getDate() === hoy.getDate();
+  const fechaKey = diaDeFechaString(fechaStr);
+  return Boolean(fechaKey) && fechaKey === fechaHoyCuba();
 }
 
 function esDelMesAnterior(fechaStr){
-  const f = parseFechaPedidoLocal(fechaStr);
-  if (!f) return false;
-  const hoy = new Date();
-  const mesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-  return f.getFullYear() === mesAnterior.getFullYear() && f.getMonth() === mesAnterior.getMonth();
+  const fechaKey = diaDeFechaString(fechaStr);
+  if (!fechaKey) return false;
+  const [year, month] = fechaHoyCuba().split('-').map(Number);
+  const mesAnterior = new Date(Date.UTC(year, month - 2, 1, 12));
+  const mesAnteriorKey = `${mesAnterior.getUTCFullYear()}-${String(mesAnterior.getUTCMonth() + 1).padStart(2, '0')}`;
+  return fechaKey.slice(0, 7) === mesAnteriorKey;
 }
 
 function calcularPronosticoMensual(ventasMes, ventasMesAnterior, fecha = new Date(), ventasUltimos7Dias = null){
