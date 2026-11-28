@@ -2283,6 +2283,10 @@ function getPedidoFecha(p){
   return p.fecha_registro_backend || p.fecha_asignacion || p.fecha_hora_entrada || null;
 }
 
+function getFechaContablePedido(p){
+  return p.fecha_entrega || getPedidoFecha(p);
+}
+
 /* ------------------------- Filtro por día (string) -------------------------
    El backend guarda las fechas como "YYYY-MM-DD HH:mm:ss" en hora de La Habana
    (nowInTimeZone). Ese formato NO es ISO, así que Safari/iOS lo parsea como
@@ -4522,7 +4526,7 @@ function renderVentasMesChart(pedidos, pronostico = null){
     dias.push({ dia: d, total: 0, anterior: 0 });
   }
   pedidos.forEach(p => {
-    const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+    const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
     if (!fecha) return;
     const idx = fecha.getDate() - 1;
     if (fecha.getFullYear() === year && fecha.getMonth() === month) dias[idx].total += montoPedido(p);
@@ -4978,7 +4982,7 @@ function renderRangoChart(pedidosEnRango, desde, hasta){
     cursor.setDate(cursor.getDate() + 1);
   }
   pedidosEnRango.forEach(p => {
-    const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+    const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
     if (!fecha) return;
     const dia = dias.find(d => d.fecha.getFullYear() === fecha.getFullYear() && d.fecha.getMonth() === fecha.getMonth() && d.fecha.getDate() === fecha.getDate());
     if (dia) dia.total += Number(p.precio_compra_total || 0);
@@ -5054,30 +5058,30 @@ async function loadResumen(force = false){
     });
     const pedidosUnicos = Array.from(pedidosUnicosMap.values());
 
-    const delMes = pedidosUnicos.filter(p => esDelMesActual(getPedidoFecha(p)));
+    const delMes = pedidosUnicos.filter(p => esDelMesActual(getFechaContablePedido(p)));
     const ventasMes = delMes.reduce((acc, p) => acc + montoPedido(p), 0);
     const ingresosCobradosMes = delMes.filter(pedidoEstaPagado).reduce((acc, p) => acc + montoPedido(p), 0);
     const pendienteCobroMes = Math.max(0, ventasMes - ingresosCobradosMes);
-    const ventasHoy = pedidosUnicos.filter(p => fechaHoy(getPedidoFecha(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
-    const ventasAyer = pedidosUnicos.filter(p => fechaAyer(getPedidoFecha(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
-    const ventasMesAnterior = pedidosUnicos.filter(p => esDelMesAnterior(getPedidoFecha(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
+    const ventasHoy = pedidosUnicos.filter(p => fechaHoy(getFechaContablePedido(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
+    const ventasAyer = pedidosUnicos.filter(p => fechaAyer(getFechaContablePedido(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
+    const ventasMesAnterior = pedidosUnicos.filter(p => esDelMesAnterior(getFechaContablePedido(p))).reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
     const hoy = new Date();
     const inicioUltimos7Dias = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6);
     const inicio7DiasPrevios = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 13);
     const fin7DiasPrevios = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 7, 23, 59, 59, 999);
     const ventasUltimos7Dias = pedidosUnicos.reduce((acc, p) => {
-      const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+      const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
       return fecha && fecha >= inicioUltimos7Dias && fecha <= hoy ? acc + montoPedido(p) : acc;
     }, 0);
     const ventas7DiasPrevios = pedidosUnicos.reduce((acc, p) => {
-      const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+      const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
       return fecha && fecha >= inicio7DiasPrevios && fecha <= fin7DiasPrevios ? acc + montoPedido(p) : acc;
     }, 0);
     const mesAnterior = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
     const mesAnteriorMismoDia = new Date(hoy.getFullYear(), hoy.getMonth(), 0).getDate();
     const diaCorteComparacion = Math.min(hoy.getDate(), mesAnteriorMismoDia);
     const ventasMesAnteriorMismoDia = pedidosUnicos.reduce((acc, p) => {
-      const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+      const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
       return fecha && fecha.getFullYear() === mesAnterior.getFullYear()
         && fecha.getMonth() === mesAnterior.getMonth()
         && fecha.getDate() <= diaCorteComparacion ? acc + montoPedido(p) : acc;
@@ -5242,7 +5246,7 @@ async function loadResumen(force = false){
     /* ---------------- Rango de fechas seleccionado ---------------- */
     const { desde, hasta, etiqueta } = calcularRangoFechas();
     const pedidosEnRango = pedidosUnicos.filter(p => {
-      const fecha = parseFechaPedidoLocal(getPedidoFecha(p));
+      const fecha = parseFechaPedidoLocal(getFechaContablePedido(p));
       return fecha && fecha >= desde && fecha <= hasta;
     });
     const ventasRango = pedidosEnRango.reduce((acc, p) => acc + Number(p.precio_compra_total || 0), 0);
